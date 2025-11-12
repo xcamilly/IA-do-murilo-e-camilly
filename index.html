@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IA </title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        chatgptGreen: '#10a37f',
+                        chatgptDark: '#202123',
+                        chatgptDarker: '#343541',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                },
+            },
+        };
+    </script>
+    
+    <style>
+        #chat-area::-webkit-scrollbar {
+            width: 8px;
+        }
+        #chat-area::-webkit-scrollbar-track {
+            background: #202123;
+        }
+        #chat-area::-webkit-scrollbar-thumb {
+            background-color: #10a37f; /* Verde ChatGPT */
+            border-radius: 20px;
+        }
+        body, html {
+            height: 100%;
+        }
+    </style>
+</head>
+
+<body class="bg-[#0e0f0f] text-gray-200 font-sans flex items-center justify-center min-h-screen p-4">
+
+    <div class="w-full max-w-2xl bg-chatgptDark rounded-xl shadow-2xl flex flex-col overflow-hidden border border-gray-700" style="height: 85vh;">
+
+        <!-- CABEÇALHO VERDE -->
+        <header class="p-4 border-b border-gray-800 flex items-center justify-center gap-3 
+                       bg-chatgptDarker text-white">
+            <h1 class="text-xl font-bold text-chatgptGreen">Assistente Virtual</h1>
+        </header>
+
+        <div id="chat-area" class="flex-1 p-4 space-y-4 overflow-y-auto flex flex-col">
+            <div class="flex justify-start">
+                <div class="bg-chatgptDarker border border-chatgptGreen text-gray-200 p-3 rounded-lg max-w-xs md:max-w-md shadow">
+                    <p>Olá! Pergunte-me qualquer coisa!</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="loading-indicator" class="p-4 text-center text-sm text-gray-400 hidden">
+            <p>Digitando...</p>
+        </div>
+
+        <form id="chat-form" class="p-4 border-t border-gray-800 bg-chatgptDark">
+            <div class="flex gap-3">
+                <input 
+                    type="text" 
+                    id="message-input"
+                    placeholder="Qual é a pessoa mais rica do mundo?" 
+                    class="flex-1 bg-chatgptDarker border border-gray-600 rounded-lg p-3 text-gray-200 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-chatgptGreen"
+                    autocomplete="off"
+                >
+                <button 
+                    type="submit" 
+                    id="send-button"
+                    class="bg-chatgptGreen text-white font-semibold p-3 rounded-lg hover:bg-emerald-600 transition-colors disabled:bg-gray-700 disabled:cursor-not-allowed flex items-center justify-center w-24"
+                >
+                    Perguntar
+                </button>
+            </div>
+        </form>
+
+        <footer class="p-2 text-center bg-chatgptDarker text-gray-400">
+            <p class="text-xs opacity-80">Olá</p>
+        </footer>
+
+    </div>
+
+    <script>
+        const chatForm = document.getElementById('chat-form');
+        const messageInput = document.getElementById('message-input');
+        const sendButton = document.getElementById('send-button');
+        const chatArea = document.getElementById('chat-area');
+        const loadingIndicator = document.getElementById('loading-indicator');
+        const apiKey = "AIzaSyAMG9MUaZmvZF3Cgy1tFsd6WAsugLKfDZY";
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+        const systemPrompt = "Você é um assistente virtual. Responda curto e sempre termine com: 'deseja mais detalhes?'";
+
+        function addMessageToChat(sender, text) {
+            const messageDiv = document.createElement('div');
+            messageDiv.classList.add('flex');
+
+            const messageBubble = document.createElement('div');
+            messageBubble.classList.add('p-3', 'rounded-lg', 'max-w-xs', 'md:max-w-md', 'shadow');
+            messageBubble.textContent = text;
+
+            if (sender === 'user') {
+                // Mensagem do usuário (verde)
+                messageDiv.classList.add('justify-end');
+                messageBubble.classList.add('bg-chatgptGreen', 'text-white');
+            } else {
+                // Mensagem da IA (cinza escuro)
+                messageDiv.classList.add('justify-start');
+                messageBubble.classList.add('bg-chatgptDarker', 'text-gray-200', 'border', 'border-chatgptGreen');
+            }
+
+            messageDiv.appendChild(messageBubble);
+            chatArea.appendChild(messageDiv);
+            chatArea.scrollTop = chatArea.scrollHeight;
+        }
+
+        function setFormDisabled(disabled) {
+            messageInput.disabled = disabled;
+            sendButton.disabled = disabled;
+            loadingIndicator.classList.toggle('hidden', !disabled);
+        }
+
+        async function handleFormSubmit(event) {
+            event.preventDefault();
+
+            const userQuery = messageInput.value.trim();
+            if (!userQuery) return;
+
+            addMessageToChat('user', userQuery);
+            messageInput.value = '';
+            setFormDisabled(true);
+
+            try {
+                const payload = {
+                    contents: [{ parts: [{ text: userQuery }] }],
+                    systemInstruction: { parts: [{ text: systemPrompt }] }
+                };
+
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+                const aiResponse = result.candidates?.[0]?.content?.parts?.[0]?.text;
+
+                addMessageToChat('ia', aiResponse || 'Não encontrei uma resposta.');
+            } catch (error) {
+                addMessageToChat('ia', `Erro: ${error.message}`);
+            } finally {
+                setFormDisabled(false);
+                messageInput.focus();
+            }
+        }
+
+        chatForm.addEventListener('submit', handleFormSubmit);
+        window.onload = () => messageInput.focus();
+    </script>
+
+</body>
+</html>
